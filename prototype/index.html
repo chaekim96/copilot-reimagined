@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+</head>
+<body style="margin:0">
+<title>Trust Layer Prototype</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: an app window (canvas) with the assistant's side panel; panel stacks under the canvas on phones. */
+:root {
+  --bg: #f3f3f5;
+  --surface: #ffffff;
+  --surface-2: #f7f7f9;
+  --line: #e4e4ea;
+  --fg: #1f1f24;
+  --muted: #61616b;
+  --accent: #3b5bdb;
+  --accent-soft: #e8ecfd;
+  --on-accent: #ffffff;
+  --ok: #1f7a45; --ok-soft: #e4f4ea;
+  --warn: #8a5a00; --warn-soft: #fbf0d9;
+  --crit: #b3261e; --crit-soft: #fbe7e5;
+  --read: #4b5563; --read-soft: #eef0f3;
+  --orb: conic-gradient(from 200deg, #4f7cff, #9b5cff, #ff5fa2, #ffa24a, #3fd29b, #4f7cff);
+  --shadow: 0 1px 2px rgba(20,20,40,.06), 0 8px 24px rgba(20,20,40,.06);
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --r-lg: 16px; --r-md: 12px; --r-sm: 8px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141418; --surface: #1d1d22; --surface-2: #24242a; --line: #33333b; --fg: #ececf1; --muted: #a3a3ad;
+  --accent: #8ea2ff; --accent-soft: #252c4a; --on-accent: #10142a; --ok: #6fd39a; --ok-soft: #1c3326; --warn: #f0c060; --warn-soft: #3a2f15;
+  --crit: #ff8a80; --crit-soft: #3d1f1d; --read: #b8bec8; --read-soft: #2a2d33;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.3); color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #141418; --surface: #1d1d22; --surface-2: #24242a; --line: #33333b; --fg: #ececf1; --muted: #a3a3ad;
+  --accent: #8ea2ff; --accent-soft: #252c4a; --on-accent: #10142a; --ok: #6fd39a; --ok-soft: #1c3326; --warn: #f0c060; --warn-soft: #3a2f15;
+  --crit: #ff8a80; --crit-soft: #3d1f1d; --read: #b8bec8; --read-soft: #2a2d33;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.3); color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 14px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 32px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, [tabindex]:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 14px; }
+
+.intro { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 24px; }
+.intro h1 { font-family: var(--font-display); font-weight: 600; font-size: 22px; margin: 0; letter-spacing: -.01em; text-wrap: balance; }
+.intro p { margin: 2px 0 0; color: var(--muted); max-width: 62ch; }
+.tag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; background: var(--surface); }
+
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 14px; align-items: start; }
+@media (max-width: 900px) { .stage { grid-template-columns: minmax(0, 1fr); } }
+
+/* App window */
+.app { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); overflow: hidden; min-width: 0; position: relative; }
+.appbar { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--surface-2); overflow-x: auto; }
+.apptab { border: 0; background: transparent; padding: 6px 12px; border-radius: 999px; color: var(--muted); white-space: nowrap; display: flex; gap: 6px; align-items: center; }
+.apptab[aria-selected="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 0 0 1px var(--line); }
+.apptab .dot { width: 8px; height: 8px; border-radius: 2px; }
+.canvas { padding: 28px clamp(16px, 4vw, 48px) 12px; min-height: 440px; position: relative; }
+.filename { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.canvas h2 { font-family: var(--font-display); font-size: 24px; font-weight: 600; margin: 0 0 14px; letter-spacing: -.01em; }
+.para { padding: 6px 10px; margin: 0 -10px; border-radius: var(--r-sm); cursor: text; transition: background .15s; max-width: 68ch; }
+.para:hover { background: var(--surface-2); }
+.para.selected { background: var(--accent-soft); }
+.para del { color: var(--crit); }
+.para ins { color: var(--ok); text-decoration: none; background: var(--ok-soft); border-radius: 3px; }
+.hint { font-size: 12px; color: var(--muted); margin-top: 18px; }
+table.sheet { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.sheet-wrap { overflow-x: auto; }
+table.sheet th, table.sheet td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; white-space: nowrap; }
+table.sheet th { background: var(--surface-2); font-weight: 600; font-size: 12px; color: var(--muted); }
+table.sheet td.num { text-align: right; }
+.mail-row { display: grid; grid-template-columns: 140px minmax(0,1fr) auto; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.mail-row .from { font-weight: 600; }
+.mail-row .when { color: var(--muted); font-size: 12px; }
+@media (max-width: 520px) { .mail-row { grid-template-columns: minmax(0,1fr) auto; } .mail-row .from { grid-column: 1 / -1; } }
+
+/* Suggested actions */
+.suas { padding: 8px 84px 22px clamp(16px, 4vw, 48px); display: flex; flex-wrap: wrap; gap: 8px; }
+.sua { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 12px; display: flex; gap: 8px; align-items: center; box-shadow: var(--shadow); text-align: left; }
+.sua:hover { border-color: var(--accent); }
+
+/* Dynamic action button */
+.dab { position: absolute; right: 18px; bottom: 18px; width: 52px; height: 52px; border-radius: 50%; border: 0; padding: 0; background: var(--surface); box-shadow: var(--shadow), 0 0 0 1px var(--line); display: grid; place-items: center; }
+.orb { width: 28px; height: 28px; border-radius: 50%; background: var(--orb); filter: saturate(1.1); }
+.orb.sm { width: 16px; height: 16px; }
+.dab .peek { position: absolute; right: 60px; bottom: 8px; white-space: nowrap; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 6px 10px; font-size: 12px; color: var(--muted); box-shadow: var(--shadow); opacity: 0; transform: translateX(6px); transition: .2s; pointer-events: none; }
+.dab:hover .peek, .dab:focus-visible .peek { opacity: 1; transform: none; }
+
+/* On-canvas mini bar */
+.oncanvas { position: absolute; z-index: 5; display: flex; gap: 4px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px; box-shadow: var(--shadow); }
+.oncanvas button { border: 0; background: transparent; padding: 5px 10px; border-radius: 999px; display: flex; gap: 6px; align-items: center; }
+.oncanvas button:hover { background: var(--surface-2); }
+.oncanvas .primary { background: var(--accent); color: var(--on-accent); }
+.oncanvas .primary:hover { background: var(--accent); filter: brightness(1.08); }
+
+/* Tier pills */
+.tier { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.t-read { color: var(--read); background: var(--read-soft); }
+.t-draft { color: var(--accent); background: var(--accent-soft); }
+.t-act { color: var(--warn); background: var(--warn-soft); }
+.t-high { color: var(--crit); background: var(--crit-soft); }
+
+/* Side panel */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); display: flex; flex-direction: column; min-height: 620px; max-height: 760px; min-width: 0; position: relative; transition: box-shadow .3s; }
+.panel.caught { box-shadow: var(--shadow), 0 0 0 2px var(--accent-soft); }
+.phead { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.phead .title { font-weight: 600; }
+.phead .ctx { font-size: 12px; color: var(--muted); }
+.ptabs { display: flex; gap: 4px; padding: 8px 10px 0; border-bottom: 1px solid var(--line); }
+.ptab { border: 0; background: transparent; padding: 8px 10px; border-bottom: 2px solid transparent; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.ptab[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
+.count { font-size: 11px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; }
+.pbody { flex: 1; overflow-y: auto; padding: 14px; display: grid; gap: 12px; align-content: start; }
+.compose { border-top: 1px solid var(--line); padding: 10px; display: flex; gap: 8px; }
+.compose input { flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--surface-2); border-radius: 999px; padding: 8px 14px; font: inherit; color: var(--fg); }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 12px; }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.btn.danger { background: var(--crit); color: var(--on-accent); border-color: transparent; }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+.btn:disabled { opacity: .5; cursor: default; }
+
+.msg-user { justify-self: end; background: var(--accent-soft); border-radius: var(--r-md) var(--r-md) 4px var(--r-md); padding: 8px 12px; max-width: 85%; }
+.msg-ai { display: grid; gap: 8px; }
+.msg-ai .who { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+.sources { display: flex; flex-wrap: wrap; gap: 6px; }
+.src { font-size: 12px; border: 1px solid var(--line); border-radius: var(--r-sm); padding: 2px 8px; color: var(--muted); background: var(--surface-2); }
+.plan { border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
+.plan-h { padding: 8px 12px; font-size: 12px; color: var(--muted); background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.step { padding: 10px 12px; display: grid; gap: 6px; border-bottom: 1px solid var(--line); }
+.step:last-child { border-bottom: 0; }
+.step-top { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.step-txt { font-weight: 500; }
+.step-detail { font-size: 13px; color: var(--muted); }
+.draftbox { font-size: 13px; background: var(--surface-2); border: 1px dashed var(--line); border-radius: var(--r-sm); padding: 8px 10px; }
+.step-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.status { font-size: 12px; display: flex; gap: 6px; align-items: center; }
+.status.ok { color: var(--ok); } .status.skip { color: var(--muted); } .status.block { color: var(--crit); }
+.policy { font-size: 12px; color: var(--crit); background: var(--crit-soft); border-radius: var(--r-sm); padding: 6px 8px; }
+
+.sees-h { font-size: 12px; color: var(--muted); }
+.source-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.source-row:last-child { border-bottom: 0; }
+.source-row .name { font-weight: 500; }
+.source-row .desc { font-size: 12px; color: var(--muted); }
+.switch { position: relative; width: 38px; height: 22px; border-radius: 999px; border: 0; background: var(--line); padding: 0; transition: background .15s; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.switch[aria-checked="true"] { background: var(--accent); }
+.switch[aria-checked="true"]::after { transform: translateX(16px); }
+.switch:disabled { opacity: .55; cursor: not-allowed; }
+.card { border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px; display: grid; gap: 6px; }
+.card h3 { margin: 0; font-size: 13px; }
+.rules { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; display: grid; gap: 4px; }
+
+.log { display: grid; gap: 0; }
+.log-row { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 10px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.log-row:last-child { border-bottom: 0; }
+.log-row .time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 2px; }
+.log-row .what { display: grid; gap: 4px; }
+.log-row.undone .what span:first-child { text-decoration: line-through; color: var(--muted); }
+.empty { color: var(--muted); font-size: 13px; text-align: center; padding: 28px 8px; }
+
+/* Throw & Catch */
+.ball { position: fixed; z-index: 50; width: 18px; height: 18px; border-radius: 50%; background: var(--orb); pointer-events: none; box-shadow: 0 0 18px rgba(120,110,255,.55); transition: transform .55s cubic-bezier(.3,.7,.2,1), opacity .2s; }
+@media (prefers-reduced-motion: reduce) { .ball { display: none; } * { transition: none !important; } }
+
+.legend { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 12px; color: var(--muted); }
+.legend span { display: flex; gap: 6px; align-items: center; }
+.toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 999px; font-size: 13px; z-index: 60; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+
+<div class="wrap">
+  <div class="intro">
+    <div>
+      <h1>One assistant, one set of rules</h1>
+      <p>Concept prototype. Switch apps and the same assistant follows you. Try a suggestion, approve or skip each step, then undo it from the activity log.</p>
+    </div>
+    <span class="tag">Concept mock · sample data</span>
+  </div>
+
+  <div class="legend" aria-label="Action tiers">
+    <span><b class="tier t-read">Read</b> runs on its own, cites sources</span>
+    <span><b class="tier t-draft">Draft</b> prepares, saves nothing</span>
+    <span><b class="tier t-act">Act</b> asks first, can be undone</span>
+    <span><b class="tier t-high">High-stakes</b> clear confirm, IT can block</span>
+  </div>
+
+  <div class="stage">
+    <section class="app" aria-label="App window">
+      <div class="appbar" role="tablist" aria-label="Apps" id="appbar"></div>
+      <div class="canvas" id="canvas"></div>
+      <div class="suas" id="suas" aria-label="Suggested actions"></div>
+      <button class="dab" id="dab" aria-label="Open assistant"><span class="orb"></span><span class="peek" id="peek"></span></button>
+    </section>
+
+    <aside class="panel" id="panel" aria-label="Assistant">
+      <div class="phead">
+        <span class="orb sm"></span>
+        <div style="min-width:0">
+          <div class="title">Assistant</div>
+          <div class="ctx" id="ctx"></div>
+        </div>
+      </div>
+      <div class="ptabs" role="tablist" aria-label="Assistant views">
+        <button class="ptab" role="tab" data-view="chat" aria-selected="true">Chat</button>
+        <button class="ptab" role="tab" data-view="sees">What it can see</button>
+        <button class="ptab" role="tab" data-view="log">Activity <span class="count" id="logcount">0</span></button>
+      </div>
+      <div class="pbody" id="pbody" aria-live="polite"></div>
+      <form class="compose" id="compose">
+        <label class="sr" for="ask">Ask the assistant</label>
+        <input id="ask" placeholder="Ask about your work…" autocomplete="off">
+        <button class="btn primary" type="submit">Send</button>
+      </form>
+    </aside>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const el = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === 'class') n.className = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) n.setAttribute(k, v === true ? '' : v);
+    }
+    for (const k of kids.flat()) if (k != null) n.append(k.nodeType ? k : document.createTextNode(k));
+    return n;
+  };
+  const tierPill = t => el('b', { class: 'tier t-' + t }, { read: 'Read', draft: 'Draft', act: 'Act', high: 'High-stakes' }[t]);
+  const now = (() => { let m = 9 * 60 + 41; return () => { m += 1; return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} AM`; }; })();
+
+  const state = {
+    app: 'docs', view: 'chat', thread: [], log: [],
+    sources: { mail: true, files: true, chats: true, calendar: true, browser: false },
+    selectedPara: null, paraEdits: {},
+  };
+
+  const SOURCES = [
+    { id: 'files', name: 'Files', desc: 'Documents and sheets you can open' },
+    { id: 'mail', name: 'Mail', desc: 'Your inbox and sent mail' },
+    { id: 'calendar', name: 'Calendar', desc: 'Your meetings and free time' },
+    { id: 'chats', name: 'Chats', desc: 'Team chats and channels you are in' },
+    { id: 'browser', name: 'Browser', desc: 'Pages open in your browser' },
+  ];
+
+  const PARAS = [
+    'The launch moves to all workspaces on December 8. The connector reaches 500 weekly active teams by the end of the quarter.',
+    'We need to make sure that the support team is fully briefed and ready ahead of the launch date so that they can handle the expected increase in tickets.',
+    'Open risk: legal review of the data terms is still in progress and could push the date by a week.',
+  ];
+  const TIGHTEN = { 1: 'Brief the support team before launch so they can handle the rise in tickets.' };
+
+  const APPS = {
+    docs: { label: 'Docs', color: '#3b6fd8', file: 'Q3 launch plan.docx',
+      suas: ['move', 'summarize'] },
+    sheets: { label: 'Sheets', color: '#1f8a4c', file: 'Launch budget.xlsx',
+      suas: ['budget', 'vendor'] },
+    mail: { label: 'Mail', color: '#1a73c9', file: 'Inbox',
+      suas: ['move', 'vendor'] },
+  };
+
+  // Scenarios: each is a plan of tiered steps.
+  const SCEN = {
+    summarize: { ask: 'Summarize this plan', sources: ['Q3 launch plan.docx'], intro: 'The plan ships to all workspaces on December 8 and targets 500 weekly active teams. The main risk is a legal review that could add a week.',
+      steps: [{ tier: 'read', text: 'Read Q3 launch plan.docx', need: 'files' }] },
+    move: { ask: "Move Thursday's launch review to Friday and tell the team", sources: ['Calendar: Launch review, Thu 3:00 PM', 'Chat: #launch-team'],
+      intro: 'Here is my plan. Steps that change things wait for your OK.',
+      steps: [
+        { tier: 'read', text: "Find Thursday's launch review and everyone's free time", need: 'calendar' },
+        { tier: 'draft', text: 'Draft a note to #launch-team', draft: 'Heads up: the launch review moves to Friday at 2:00 PM so legal can join. Same link.', need: 'chats' },
+        { tier: 'act', text: 'Move "Launch review" to Fri 2:00 PM (6 attendees)', log: 'Moved "Launch review" from Thu 3:00 PM to Fri 2:00 PM', need: 'calendar' },
+        { tier: 'act', text: 'Post the note in #launch-team', log: 'Posted the review note in #launch-team', need: 'chats' },
+      ] },
+    budget: { ask: 'Flag lines over budget', sources: ['Launch budget.xlsx'], intro: 'Two lines are over budget: Events by $4,200 and Support tooling by $1,150.',
+      steps: [
+        { tier: 'read', text: 'Read Launch budget.xlsx', need: 'files' },
+        { tier: 'act', text: 'Highlight the 2 over-budget rows in the sheet', log: 'Highlighted 2 rows in Launch budget.xlsx', need: 'files' },
+      ] },
+    vendor: { ask: 'Send the launch plan to the vendor', sources: ['Q3 launch plan.docx', 'Mail: dana@northwind-events.com'],
+      intro: 'This sends a company file outside your organization, so it needs a clear confirmation.',
+      steps: [
+        { tier: 'draft', text: 'Draft an email to Dana at Northwind Events with the plan attached', draft: 'Hi Dana, attached is our Q3 launch plan. The date is December 8. Could you confirm venue holds by Friday?', need: 'mail' },
+        { tier: 'high', text: 'Send to dana@northwind-events.com (outside your organization)', log: 'Sent the launch plan to dana@northwind-events.com', need: 'mail' },
+      ] },
+  };
+
+  // ---------- App window ----------
+  function renderAppbar() {
+    const bar = $('#appbar'); bar.replaceChildren();
+    for (const [id, a] of Object.entries(APPS)) {
+      bar.append(el('button', { class: 'apptab', role: 'tab', 'aria-selected': String(state.app === id),
+        onclick: () => { state.app = id; state.selectedPara = null; renderAll(); } },
+        el('span', { class: 'dot', style: `background:${a.color}` }), a.label));
+    }
+  }
+
+  function renderCanvas() {
+    const c = $('#canvas'); c.replaceChildren();
+    document.querySelectorAll('.oncanvas').forEach(n => n.remove());
+    const a = APPS[state.app];
+    c.append(el('div', { class: 'filename' }, a.file));
+    if (state.app === 'docs') {
+      c.append(el('h2', {}, 'Q3 launch plan'));
+      PARAS.forEach((p, i) => {
+        const ed = state.paraEdits[i];
+        let body;
+        if (ed && ed.preview) body = [el('del', {}, p), ' ', el('ins', {}, TIGHTEN[i])];
+        else body = [ed && ed.kept ? TIGHTEN[i] : p];
+        const para = el('p', { class: 'para' + (state.selectedPara === i ? ' selected' : ''), tabindex: '0', 'data-i': i,
+          onclick: e => selectPara(i, e.currentTarget), onkeydown: e => { if (e.key === 'Enter') selectPara(i, e.currentTarget); } }, ...body);
+        c.append(para);
+      });
+      c.append(el('p', { class: 'hint' }, 'Tip: select the second paragraph to see the on-canvas assistant.'));
+      if (state.selectedPara != null) requestAnimationFrame(placeOnCanvas);
+    } else if (state.app === 'sheets') {
+      c.append(el('h2', {}, 'Launch budget'));
+      const rows = [['Events', 18000, 22200], ['Support tooling', 6000, 7150], ['Ads', 25000, 23400], ['Content', 9000, 8600]];
+      const flagged = state.log.some(l => l.text.startsWith('Highlighted') && !l.undone);
+      const t = el('table', { class: 'sheet' }, el('tr', {}, el('th', {}, 'Line'), el('th', {}, 'Budget ($)'), el('th', {}, 'Actual ($)'), el('th', {}, 'Diff ($)')));
+      rows.forEach(([n, b, ac]) => {
+        const over = ac > b;
+        const style = flagged && over ? 'background:var(--warn-soft)' : '';
+        t.append(el('tr', { style }, el('td', {}, n), el('td', { class: 'num' }, b.toLocaleString()), el('td', { class: 'num' }, ac.toLocaleString()), el('td', { class: 'num' }, (ac - b > 0 ? '+' : '') + (ac - b).toLocaleString())));
+      });
+      c.append(el('div', { class: 'sheet-wrap' }, t));
+    } else {
+      c.append(el('h2', {}, 'Inbox'));
+      [['Priya Shah', 'Legal review needs one more week', '9:12 AM'], ['Dana (Northwind Events)', 'Venue holds for December 8', 'Yesterday'], ['Marco Ruiz', 'Support staffing for launch week', 'Mon']]
+        .forEach(([f, s, w]) => c.append(el('div', { class: 'mail-row' }, el('div', { class: 'from' }, f), el('div', {}, s), el('div', { class: 'when' }, w))));
+    }
+    const s = $('#suas'); s.replaceChildren();
+    a.suas.forEach(k => {
+      const sc = SCEN[k];
+      const top = sc.steps.reduce((m, st) => ['read', 'draft', 'act', 'high'].indexOf(st.tier) > ['read', 'draft', 'act', 'high'].indexOf(m) ? st.tier : m, 'read');
+      s.append(el('button', { class: 'sua', onclick: e => run(k, e.currentTarget) }, el('span', { class: 'orb sm' }), sc.ask, tierPill(top)));
+    });
+    $('#peek').textContent = `Sees: ${a.file}${state.sources.files ? '' : ' (files off)'}`;
+  }
+
+  function selectPara(i, node) {
+    state.selectedPara = state.selectedPara === i ? null : i;
+    renderCanvas();
+  }
+
+  function placeOnCanvas() {
+    document.querySelectorAll('.oncanvas').forEach(n => n.remove());
+    const i = state.selectedPara; if (i == null) return;
+    const p = document.querySelector(`.para[data-i="${i}"]`); if (!p) return;
+    const app = $('.app');
+    const ar = app.getBoundingClientRect(), pr = p.getBoundingClientRect();
+    const ed = state.paraEdits[i] || {};
+    const bar = el('div', { class: 'oncanvas', role: 'toolbar', 'aria-label': 'On-canvas assistant' });
+    if (ed.preview) {
+      bar.append(tierPill('draft'),
+        el('button', { class: 'primary', onclick: () => { state.paraEdits[i] = { kept: true }; addLog('act', 'Rewrote a paragraph in Q3 launch plan.docx', () => { state.paraEdits[i] = {}; }); state.selectedPara = null; renderAll(); toast('Kept. You can undo it in Activity.'); } }, 'Keep'),
+        el('button', { onclick: () => { state.paraEdits[i] = {}; renderCanvas(); } }, 'Discard'));
+    } else if (TIGHTEN[i] && !ed.kept) {
+      bar.append(el('span', { class: 'orb sm', style: 'margin:0 4px' }),
+        el('button', { onclick: () => { state.paraEdits[i] = { preview: true }; renderCanvas(); } }, 'Tighten', tierPill('draft')),
+        el('button', { onclick: e => { state.selectedPara = null; renderCanvas(); throwTo(e.currentTarget, () => { addThread('user', 'Explain this paragraph'); addThread('ai', { intro: 'It asks for the support team to be briefed before December 8, to cover the expected rise in tickets.', sources: ['Q3 launch plan.docx'], steps: [] }); }); } }, 'Ask in chat'));
+    } else {
+      bar.append(el('span', { class: 'orb sm', style: 'margin:0 4px' }), el('span', { style: 'padding:0 8px;color:var(--muted);font-size:13px' }, ed.kept ? 'Edited by the assistant' : 'Nothing to suggest here'));
+    }
+    bar.style.left = Math.max(8, pr.left - ar.left) + 'px';
+    bar.style.top = (pr.top - ar.top - 44) + 'px';
+    app.append(bar);
+  }
+
+  // ---------- Throw & Catch ----------
+  function throwTo(fromEl, done) {
+    const panel = $('#panel');
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const catchIt = () => { panel.classList.add('caught'); setTimeout(() => panel.classList.remove('caught'), 700); state.view = 'chat'; done && done(); renderPanel(); };
+    if (reduce || !fromEl) return catchIt();
+    const a = fromEl.getBoundingClientRect(), b = panel.getBoundingClientRect();
+    const ball = el('div', { class: 'ball' });
+    ball.style.left = (a.left + a.width / 2 - 9) + 'px'; ball.style.top = (a.top + a.height / 2 - 9) + 'px';
+    document.body.append(ball);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const dx = (b.left + 40) - (a.left + a.width / 2), dy = (b.top + 30) - (a.top + a.height / 2);
+      ball.style.transform = `translate(${dx}px, ${dy}px) scale(.7)`;
+    }));
+    setTimeout(() => { ball.style.opacity = '0'; catchIt(); setTimeout(() => ball.remove(), 250); }, 560);
+  }
+
+  // ---------- Panel ----------
+  function addThread(role, payload) { state.thread.push({ role, payload }); }
+
+  function run(key, fromEl) {
+    const sc = SCEN[key];
+    throwTo(fromEl, () => {
+      addThread('user', sc.ask);
+      const steps = sc.steps.map(s => ({ ...s, status: s.tier === 'read' || s.tier === 'draft' ? 'auto' : 'pending' }));
+      steps.forEach(s => { if (!state.sources[s.need]) s.status = 'nosource'; });
+      addThread('ai', { intro: sc.intro, sources: sc.sources, steps });
+    });
+  }
+
+  function addLog(tier, text, undo) {
+    state.log.unshift({ id: Date.now() + Math.random(), time: now(), tier, text, undo, undone: false, app: APPS[state.app].label });
+    $('#logcount').textContent = state.log.filter(l => !l.undone).length;
+  }
+
+  function renderStep(s) {
+    const row = el('div', { class: 'step' }, el('div', { class: 'step-top' }, el('span', { class: 'step-txt' }, s.text), tierPill(s.tier)));
+    if (s.draft) row.append(el('div', { class: 'draftbox' }, s.draft));
+    const acts = el('div', { class: 'step-actions' });
+    if (s.status === 'nosource') {
+      row.append(el('div', { class: 'status block' }, `Needs ${SOURCES.find(x => x.id === s.need).name}, which you turned off.`));
+      acts.append(el('button', { class: 'btn', onclick: () => { state.view = 'sees'; renderPanel(); } }, 'Review access'));
+    } else if (s.status === 'auto') {
+      row.append(el('div', { class: 'status ok' }, s.tier === 'read' ? '✓ Done automatically' : '✓ Draft ready. Nothing sent.'));
+    } else if (s.status === 'pending' && s.tier === 'act') {
+      acts.append(el('button', { class: 'btn primary', onclick: () => { s.status = 'done'; addLog('act', s.log, () => {}); renderAll(); toast('Done. Undo anytime in Activity.'); } }, 'Approve'),
+        el('button', { class: 'btn ghost', onclick: () => { s.status = 'skipped'; renderPanel(); } }, 'Skip'));
+    } else if (s.status === 'pending' && s.tier === 'high') {
+      row.append(el('div', { class: 'policy' }, 'Your IT policy: files sent outside the organization need a typed confirmation.'));
+      acts.append(el('button', { class: 'btn danger', onclick: () => { s.status = 'confirm'; renderPanel(); } }, 'Review and send'),
+        el('button', { class: 'btn ghost', onclick: () => { s.status = 'skipped'; renderPanel(); } }, 'Cancel'));
+    } else if (s.status === 'confirm') {
+      const id = 'conf' + Math.floor(Math.random() * 1e6);
+      const inp = el('input', { id, placeholder: 'Type SEND to confirm', autocomplete: 'off', style: 'border:1px solid var(--line);border-radius:999px;padding:6px 12px;font:inherit;background:var(--surface-2);color:var(--fg);min-width:0;flex:1' });
+      const go = el('button', { class: 'btn danger', disabled: true, onclick: () => { s.status = 'done'; addLog('high', s.log, () => {}); renderAll(); toast('Sent. Recall is available for 30 seconds.'); } }, 'Send');
+      inp.addEventListener('input', () => { go.disabled = inp.value.trim().toUpperCase() !== 'SEND'; });
+      acts.append(el('label', { class: 'sr', for: id }, 'Type SEND to confirm'), inp, go, el('button', { class: 'btn ghost', onclick: () => { s.status = 'skipped'; renderPanel(); } }, 'Cancel'));
+      setTimeout(() => inp.focus(), 0);
+    } else if (s.status === 'done') {
+      row.append(el('div', { class: 'status ok' }, '✓ Done. Logged in Activity.'));
+    } else if (s.status === 'skipped') {
+      row.append(el('div', { class: 'status skip' }, 'Skipped. Nothing changed.'));
+    }
+    if (acts.childNodes.length) row.append(acts);
+    return row;
+  }
+
+  function renderChat(b) {
+    if (!state.thread.length) {
+      b.append(el('div', { class: 'empty' }, el('div', { class: 'orb', style: 'margin:0 auto 10px' }), 'Same assistant in every app. Pick a suggestion under your document, or ask below.'));
+      return;
+    }
+    for (const t of state.thread) {
+      if (t.role === 'user') { b.append(el('div', { class: 'msg-user' }, t.payload)); continue; }
+      const p = t.payload;
+      const box = el('div', { class: 'msg-ai' }, el('div', { class: 'who' }, el('span', { class: 'orb sm' }), 'Assistant'), el('div', {}, p.intro));
+      if (p.sources && p.sources.length) box.append(el('div', { class: 'sources' }, el('span', { class: 'sees-h' }, 'Sources:'), p.sources.map(s => el('span', { class: 'src' }, s))));
+      if (p.steps && p.steps.length > 1 || (p.steps && p.steps.some(s => s.tier !== 'read'))) {
+        const plan = el('div', { class: 'plan' }, el('div', { class: 'plan-h' }, 'Plan'));
+        p.steps.forEach(s => plan.append(renderStep(s)));
+        box.append(plan);
+      }
+      b.append(box);
+    }
+    requestAnimationFrame(() => { b.scrollTop = b.scrollHeight; });
+  }
+
+  function renderSees(b) {
+    b.append(el('div', { class: 'sees-h' }, `In ${APPS[state.app].label}, the assistant sees ${APPS[state.app].file} plus the sources you allow below. It never sees more than you can open yourself.`));
+    const list = el('div', {});
+    SOURCES.forEach(s => {
+      const on = state.sources[s.id];
+      list.append(el('div', { class: 'source-row' },
+        el('div', {}, el('div', { class: 'name', id: 'lbl-' + s.id }, s.name), el('div', { class: 'desc' }, s.desc)),
+        el('button', { class: 'switch', role: 'switch', 'aria-checked': String(on), 'aria-labelledby': 'lbl-' + s.id,
+          onclick: () => { state.sources[s.id] = !on; renderAll(); toast(`${s.name} ${!on ? 'on' : 'off'} in every app`); } })));
+    });
+    b.append(list);
+    b.append(el('div', { class: 'card' }, el('h3', {}, 'Set by your IT team'), el('ul', { class: 'rules' },
+      el('li', {}, 'Sending files outside the organization needs a typed confirmation.'),
+      el('li', {}, 'Finance group: the assistant cannot email anyone outside the organization.'),
+      el('li', {}, 'Activity is kept for 90 days for audits.'))));
+    b.append(el('div', { class: 'card' }, el('h3', {}, 'Shared too widely'), el('div', { class: 'step-detail' }, '3 files you can open are shared with the whole company. The assistant skips them until their owners review access.'),
+      el('div', {}, el('button', { class: 'btn', onclick: () => toast('Sample: opens the file owners list') }, 'See files'))));
+  }
+
+  function renderLog(b) {
+    if (!state.log.length) { b.append(el('div', { class: 'empty' }, 'No actions yet. Everything the assistant changes, in any app, shows up here with an undo.')); return; }
+    const list = el('div', { class: 'log' });
+    state.log.forEach(l => {
+      list.append(el('div', { class: 'log-row' + (l.undone ? ' undone' : '') },
+        el('span', { class: 'time' }, l.time),
+        el('div', { class: 'what' }, el('span', {}, l.text), el('span', { style: 'display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted)' }, tierPill(l.tier), 'from ' + l.app, l.undone ? ' · undone' : '')),
+        l.undone ? el('span', {}) : el('button', { class: 'btn', onclick: () => { l.undone = true; l.undo && l.undo(); $('#logcount').textContent = state.log.filter(x => !x.undone).length; renderAll(); toast('Undone'); } }, l.tier === 'high' ? 'Recall' : 'Undo')));
+    });
+    b.append(list);
+  }
+
+  function renderPanel() {
+    document.querySelectorAll('.ptab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.view === state.view)));
+    const on = SOURCES.filter(s => state.sources[s.id]).map(s => s.name);
+    $('#ctx').textContent = `In ${APPS[state.app].label} · can see ${on.length ? on.join(', ') : 'only this file'}`;
+    const b = $('#pbody'); b.replaceChildren();
+    ({ chat: renderChat, sees: renderSees, log: renderLog })[state.view](b);
+    $('#compose').hidden = state.view !== 'chat';
+  }
+
+  function renderAll() { renderAppbar(); renderCanvas(); renderPanel(); }
+
+  let toastT;
+  function toast(msg) { document.querySelectorAll('.toast').forEach(n => n.remove()); const t = el('div', { class: 'toast', role: 'status' }, msg); document.body.append(t); clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2200); }
+
+  document.querySelectorAll('.ptab').forEach(t => t.addEventListener('click', () => { state.view = t.dataset.view; renderPanel(); }));
+  $('#dab').addEventListener('click', e => throwTo(e.currentTarget, null));
+  $('#compose').addEventListener('submit', e => {
+    e.preventDefault(); const v = $('#ask').value.trim(); if (!v) return; $('#ask').value = '';
+    const k = /move|review|friday/i.test(v) ? 'move' : /vendor|send|dana/i.test(v) ? 'vendor' : /budget|over/i.test(v) ? 'budget' : 'summarize';
+    const sc = SCEN[k];
+    addThread('user', v);
+    const steps = sc.steps.map(s => ({ ...s, status: s.tier === 'read' || s.tier === 'draft' ? 'auto' : 'pending' }));
+    steps.forEach(s => { if (!state.sources[s.need]) s.status = 'nosource'; });
+    addThread('ai', { intro: sc.intro, sources: sc.sources, steps });
+    renderPanel();
+  });
+  window.addEventListener('resize', () => { if (state.selectedPara != null) placeOnCanvas(); });
+
+  // Open in a working state: one plan already waiting for approval.
+  addThread('user', SCEN.move.ask);
+  addThread('ai', { intro: SCEN.move.intro, sources: SCEN.move.sources, steps: SCEN.move.steps.map(s => ({ ...s, status: s.tier === 'read' || s.tier === 'draft' ? 'auto' : 'pending' })) });
+  renderAll();
+})();
+</script>
+
+</body>
+</html>

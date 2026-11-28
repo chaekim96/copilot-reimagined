@@ -1,0 +1,658 @@
+<title>Copilot, Reimagined</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="An unofficial design concept: one Copilot across every Microsoft app, with one set of rules people can trust.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: a product page in full-width bands that alternate light and dark ("theater").
+   Content sits in a 1200px wrap. Window mockups use literal light colors so they read the same in both themes. */
+:root {
+  --bg: #FAFAFA;
+  --card: #FFFFFF;
+  --ink: #1A1A1A;
+  --muted: #5F5F66;
+  --hair: #E1E1E6;
+  --link: #0F6CBD;
+  --cta: #0F6CBD;
+  --cta-ink: #FFFFFF;
+  --nav: rgba(250, 250, 250, .78);
+  --theater: #0C0C10;
+  --theater-card: #1B1B21;
+  --theater-ink: #F4F4F6;
+  --theater-muted: #9C9CA6;
+  --theater-hair: #2F2F37;
+  --g1: #3E8EF7; --g2: #2EC5CE; --g3: #9B5CF6; --g4: #F25FA8; --g5: #F7A440;
+  --read: #4B5563; --read-soft: #EEF0F3;
+  --draft: #2B4FD6; --draft-soft: #E8ECFD;
+  --act: #8A5A00; --act-soft: #FBF0D9;
+  --high: #B3261E; --high-soft: #FBE7E5;
+  --display: "Segoe UI Variable Display", "Segoe UI", "Inter", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --text: "Segoe UI Variable Text", "Segoe UI", "Inter", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111114; --card: #1C1C21; --ink: #F2F2F5; --muted: #A2A2AC; --hair: #33333B;
+    --link: #6CB0FF; --cta: #4F9BF2; --cta-ink: #0B1220; --nav: rgba(17, 17, 20, .78);
+    --theater: #050507; --theater-card: #1A1A20;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111114; --card: #1C1C21; --ink: #F2F2F5; --muted: #A2A2AC; --hair: #33333B;
+  --link: #6CB0FF; --cta: #4F9BF2; --cta-ink: #0B1220; --nav: rgba(17, 17, 20, .78);
+  --theater: #050507; --theater-card: #1A1A20;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { background: var(--bg); color: var(--ink); font: 400 17px/1.5 var(--text); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; }
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--cta); outline-offset: 3px; border-radius: 6px; }
+
+.band { background: var(--bg); color: var(--ink); }
+.band.theater { background: var(--theater); color: var(--theater-ink); }
+.wrap {
+  max-width: 1200px; margin-inline: auto; padding-block: clamp(4.5rem, 10vw, 7.5rem);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: clamp(2.5rem, 5vw, 3.75rem);
+}
+.head { display: flex; flex-direction: column; gap: 1rem; text-align: center; align-items: center; max-width: 880px; margin-inline: auto; }
+.eyebrow { font: 600 clamp(1rem, 1.8vw, 1.2rem)/1.2 var(--display); }
+.headline { font-size: clamp(2.3rem, 5.8vw, 4.4rem); font-weight: 700; line-height: 1.05; letter-spacing: -.03em; }
+.sub { font: 500 clamp(1.1rem, 2.1vw, 1.5rem)/1.35 var(--display); color: var(--muted); max-width: 36ch; }
+.theater .sub, .theater .muted { color: var(--theater-muted); }
+.grad { background: linear-gradient(90deg, var(--g1), var(--g2) 28%, var(--g3) 55%, var(--g4) 78%, var(--g5)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.links { display: flex; flex-wrap: wrap; gap: 1rem 2rem; justify-content: center; font-size: 1.1rem; }
+.theater a { color: #6CB0FF; }
+
+/* Local nav */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.localnav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 9; background: var(--nav); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--hair); }
+.localnav .in { max-width: 1200px; margin-inline: auto; height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.localnav .title { font: 600 1.2rem var(--display); color: var(--ink); white-space: nowrap; display: flex; align-items: center; gap: .55rem; }
+.localnav nav { display: flex; align-items: center; gap: 1.3rem; font-size: .8rem; }
+.localnav nav a { color: var(--ink); opacity: .8; }
+.pill { display: inline-flex; align-items: center; background: var(--cta); color: var(--cta-ink) !important; border-radius: 980px; padding: 5px 13px; font-size: .8rem; opacity: 1 !important; white-space: nowrap; }
+.pill:hover { text-decoration: none; filter: brightness(1.08); }
+.pill.lg { font-size: 1.05rem; padding: 11px 22px; }
+
+.orb { display: inline-block; width: 22px; height: 22px; border-radius: 50%; flex: none;
+  background: radial-gradient(circle at 34% 30%, #FFFFFF, rgba(255,255,255,.12) 34%, transparent 60%), conic-gradient(from 210deg, var(--g1), var(--g2), var(--g3), var(--g4), var(--g5), var(--g1)); }
+.orb.lg { width: 56px; height: 56px; box-shadow: 0 0 36px rgba(155, 92, 246, .5); }
+
+/* Hero */
+.hero .wrap { padding-block: clamp(3.5rem, 8vw, 5.5rem) 0; gap: 2.5rem; overflow: hidden; }
+.hero h1 { font-size: clamp(2.8rem, 8.5vw, 6.2rem); font-weight: 700; line-height: 1; letter-spacing: -.04em; }
+.hero-stage { position: relative; padding-top: 1rem; margin-bottom: -48px; }
+.hero-stage::before { content: ""; position: absolute; inset: 10% 6% 0; background: radial-gradient(closest-side, rgba(155, 92, 246, .45), rgba(46, 197, 206, .22) 55%, transparent); filter: blur(46px); }
+.hero-stage > * { position: relative; }
+
+/* Window mockup (literal colors) */
+.win { width: 100%; max-width: 1040px; margin-inline: auto; background: #FFFFFF; color: #1F1F24; border-radius: 14px; overflow: hidden; box-shadow: 0 30px 70px -20px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.08); font: 400 13px/1.45 var(--text); text-align: left; }
+.win.sm { max-width: 340px; border-radius: 12px; font-size: 11px; box-shadow: 0 18px 40px -18px rgba(0,0,0,.35), 0 0 0 1px #E4E4EA; }
+.tbar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #F3F3F5; border-bottom: 1px solid #E4E4EA; }
+.tbar .dots { display: flex; gap: 6px; } .tbar .dots i { width: 10px; height: 10px; border-radius: 50%; background: #D5D5DB; }
+.tbar .app { font-weight: 600; }
+.tbar .file { color: #6B6B74; }
+.tbar .tabs { margin-left: auto; display: flex; gap: 4px; }
+.tbar .tabs span { padding: 3px 10px; border-radius: 999px; color: #6B6B74; font-size: 12px; }
+.tbar .tabs span.on { background: #FFFFFF; color: #1F1F24; box-shadow: 0 0 0 1px #E4E4EA; }
+.wbody { display: grid; grid-template-columns: minmax(0, 1fr) 330px; min-height: 380px; }
+.win.sm .wbody { grid-template-columns: 1fr; min-height: 0; }
+.canvas { padding: 26px 30px 70px; position: relative; display: flex; flex-direction: column; gap: 10px; }
+.canvas h4 { margin: 0 0 4px; font: 600 20px var(--display); letter-spacing: -.01em; }
+.canvas p { color: #34343B; max-width: 60ch; }
+.canvas .sel { background: #E8ECFD; border-radius: 6px; padding: 4px 6px; margin: 0 -6px; }
+.ln { display: block; height: 8px; border-radius: 4px; background: #E9E9EE; }
+.ln.s { width: 62%; } .ln.m { width: 84%; }
+.oncv { position: absolute; display: flex; gap: 4px; align-items: center; background: #FFFFFF; border: 1px solid #E4E4EA; border-radius: 999px; padding: 4px 6px; box-shadow: 0 8px 20px rgba(20,20,40,.12); font-size: 12px; }
+.oncv span { padding: 3px 8px; border-radius: 999px; }
+.dab { position: absolute; right: 18px; bottom: 16px; width: 46px; height: 46px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 6px 18px rgba(20,20,40,.14), 0 0 0 1px #E4E4EA; display: grid; place-items: center; }
+.panel { border-left: 1px solid #E4E4EA; background: #FBFBFC; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.win.sm .panel { border-left: 0; }
+.ph { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+.ph small { display: block; font-weight: 400; color: #6B6B74; font-size: 11px; }
+.ptabs { display: flex; gap: 12px; font-size: 12px; color: #6B6B74; border-bottom: 1px solid #E4E4EA; }
+.ptabs span { padding-bottom: 6px; }
+.ptabs span.on { color: #1F1F24; font-weight: 600; box-shadow: inset 0 -2px 0 #2B4FD6; }
+.ubub { align-self: flex-end; background: #E8ECFD; border-radius: 12px 12px 4px 12px; padding: 7px 10px; max-width: 90%; }
+.plan { border: 1px solid #E4E4EA; border-radius: 10px; background: #FFFFFF; overflow: hidden; }
+.plan .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid #EEEEF2; }
+.plan .row:first-child { border-top: 0; }
+.plan .row .ok { color: #1F7A45; font-size: 11px; }
+.btns { display: flex; gap: 6px; padding: 0 10px 9px; }
+.btn { border-radius: 999px; padding: 4px 11px; font-size: 11.5px; font-weight: 600; }
+.btn.p { background: #2B4FD6; color: #FFFFFF; }
+.btn.g { color: #6B6B74; }
+.btn.d { background: #B3261E; color: #FFFFFF; }
+
+.tier { font: 700 10px/1 var(--text); letter-spacing: .05em; text-transform: uppercase; padding: 4px 7px; border-radius: 999px; white-space: nowrap; }
+.t-read { color: #4B5563; background: #EEF0F3; }
+.t-draft { color: #2B4FD6; background: #E8ECFD; }
+.t-act { color: #8A5A00; background: #FBF0D9; }
+.t-high { color: #B3261E; background: #FBE7E5; }
+
+/* Parts */
+.parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.partcard { background: var(--card); border-radius: 24px; padding: clamp(1.75rem, 3.5vw, 2.6rem); display: flex; flex-direction: column; gap: .75rem; color: var(--ink); min-width: 0; border: 1px solid var(--hair); }
+.partcard:hover { text-decoration: none; }
+.partcard:hover .go { text-decoration: underline; }
+.partcard .num { font: 600 1rem var(--display); color: var(--muted); }
+.partcard .t { font: 700 clamp(1.7rem, 3.2vw, 2.4rem)/1.1 var(--display); letter-spacing: -.03em; }
+.partcard p { color: var(--muted); font-size: 1.05rem; }
+.partcard .go { color: var(--link); margin-top: auto; padding-top: .5rem; }
+.partmark .tag { display: inline-block; font: 600 .9rem var(--text); color: var(--muted); border: 1px solid var(--hair); border-radius: 980px; padding: 6px 14px; }
+.theater .partmark .tag { color: var(--theater-muted); border-color: var(--theater-hair); }
+
+/* Case study (essay) */
+.essay { max-width: 700px; width: 100%; margin-inline: auto; display: flex; flex-direction: column; gap: 1.25rem; font-size: 1.15rem; line-height: 1.65; }
+.essay h2 { font: 700 clamp(2.1rem, 4.8vw, 3.4rem)/1.06 var(--display); letter-spacing: -.035em; margin-bottom: .25rem; }
+.essay h3 { font: 700 clamp(1.45rem, 2.7vw, 1.9rem)/1.18 var(--display); letter-spacing: -.025em; margin-top: 2rem; }
+.essay .first { font: 600 clamp(1.4rem, 2.6vw, 1.85rem)/1.3 var(--display); letter-spacing: -.02em; }
+.essay .quote { font: 700 clamp(1.9rem, 4.6vw, 3rem)/1.08 var(--display); letter-spacing: -.035em; text-align: center; padding-block: 1.25rem; }
+.essay .note { font-size: .98rem; line-height: 1.55; color: var(--muted); border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); padding-block: 1rem; }
+.essay ul, .essay ol { margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: .55rem; }
+.essay li::marker { color: var(--muted); }
+.meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); padding-block: 1.1rem; }
+.meta div { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+.meta b { font: 600 .78rem var(--text); color: var(--muted); letter-spacing: .02em; }
+.meta span { font-size: .98rem; line-height: 1.4; }
+.fig { background: var(--theater); color: var(--theater-ink); border-radius: 24px; padding: clamp(1.4rem, 4vw, 2.3rem); display: flex; flex-direction: column; gap: 1.2rem; margin-block: .75rem; }
+.fig .cap2 { font-size: .85rem; color: var(--theater-muted); text-align: center; }
+.tbl-wrap { overflow-x: auto; }
+table.dir { width: 100%; border-collapse: collapse; font-size: .98rem; line-height: 1.45; }
+table.dir th, table.dir td { text-align: left; padding: .7rem .75rem .7rem 0; border-bottom: 1px solid var(--hair); vertical-align: top; }
+table.dir th { font: 600 .78rem var(--text); color: var(--muted); }
+table.dir td:first-child { font-weight: 600; white-space: nowrap; }
+table.dir tr.pick td { color: var(--ink); }
+table.dir tr.pick td:first-child::after { content: "Chosen"; margin-left: .5rem; font: 700 .65rem var(--text); letter-spacing: .05em; text-transform: uppercase; color: var(--cta-ink); background: var(--cta); border-radius: 999px; padding: 2px 7px; vertical-align: 2px; }
+.faq { width: 100%; border-top: 1px solid var(--hair); }
+.faq details { border-bottom: 1px solid var(--hair); }
+.faq summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.3rem 0; font: 600 clamp(1.1rem, 2vw, 1.35rem)/1.3 var(--display); }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; font: 300 1.9rem/1 var(--display); color: var(--muted); transition: transform .25s; flex: none; }
+.faq details[open] summary::after { transform: rotate(45deg); }
+.faq details p { padding: 0 2.5rem 1.4rem 0; color: var(--muted); font-size: 1.05rem; line-height: 1.55; }
+
+/* Copilot count figure */
+.sprawl { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, .5fr); gap: 1.5rem; align-items: center; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips span { border: 1px solid var(--theater-hair); background: var(--theater-card); border-radius: 999px; padding: 6px 12px; font-size: .88rem; display: inline-flex; gap: 7px; align-items: center; }
+.chips span i { width: 8px; height: 8px; border-radius: 50%; background: var(--theater-muted); }
+.arrow { font: 300 2rem var(--display); color: var(--theater-muted); text-align: center; }
+.one { display: flex; flex-direction: column; align-items: center; gap: .7rem; text-align: center; font: 600 1rem var(--display); }
+
+/* Bento / cards */
+.grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.tile { background: var(--card); border: 1px solid var(--hair); border-radius: 22px; padding: 1.5rem; display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
+.theater .tile { background: var(--theater-card); border-color: var(--theater-hair); }
+.tile .k { font: 600 .85rem var(--text); color: var(--muted); }
+.theater .tile .k, .theater .tile p { color: var(--theater-muted); }
+.tile .t { font: 700 1.3rem/1.2 var(--display); letter-spacing: -.02em; }
+.tile p { color: var(--muted); font-size: 1rem; line-height: 1.5; }
+.tile .plus { border-top: 1px solid var(--hair); padding-top: .7rem; margin-top: auto; font-size: .95rem; line-height: 1.45; display: flex; flex-direction: column; gap: .3rem; }
+.theater .tile .plus { border-top-color: var(--theater-hair); }
+.tile .plus b { font: 700 .7rem var(--text); letter-spacing: .06em; text-transform: uppercase; background: linear-gradient(90deg, var(--g1), var(--g3), var(--g4)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tier-card .ex { font-size: .92rem; color: var(--muted); }
+.tier-card .who { margin-top: auto; font-size: .88rem; border-top: 1px solid var(--hair); padding-top: .7rem; }
+
+/* Wireframes */
+.flowhead { display: flex; flex-direction: column; gap: .5rem; max-width: 760px; }
+.flowhead h3 { font: 700 clamp(1.5rem, 2.8vw, 2rem)/1.15 var(--display); letter-spacing: -.03em; }
+.flowhead p { color: var(--muted); font-size: 1.05rem; }
+.wfs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2rem 1.25rem; }
+.wfs.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wfstep { display: flex; flex-direction: column; gap: .9rem; min-width: 0; }
+.wfstep .k { font: 600 1rem var(--display); }
+.wfstep .k b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--cta); color: var(--cta-ink); font: 600 .75rem var(--text); margin-right: 7px; vertical-align: 1px; }
+.wfstep .d { font-size: .93rem; color: var(--muted); line-height: 1.45; }
+.wf { aspect-ratio: 4 / 3; border: 1.5px solid var(--ink); border-radius: 12px; background: var(--card); position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); font: 500 9.5px/1.35 var(--text); color: var(--muted); }
+.wf .wc { padding: 16px 10px 10px; display: flex; flex-direction: column; gap: 6px; position: relative; }
+.wf .wc::before { content: ""; position: absolute; top: 0; left: 0; right: -200%; height: 8px; background: var(--hair); }
+.wf .wp { border-left: 1.5px solid var(--hair); padding: 14px 8px 8px; display: flex; flex-direction: column; gap: 5px; }
+.wf .bar { height: 5px; border-radius: 3px; background: var(--hair); }
+.wf .bar.s { width: 60%; }
+.wf .bx { border: 1.5px solid var(--hair); border-radius: 7px; padding: 4px 6px; color: var(--ink); display: flex; justify-content: space-between; gap: 4px; align-items: center; }
+.wf .bx.hl { border: 1.5px dashed var(--cta); color: var(--cta); }
+.wf .wb { border-radius: 999px; padding: 3px 6px; text-align: center; background: var(--cta); color: var(--cta-ink); font-weight: 600; }
+.wf .wb.alt { background: transparent; color: var(--ink); border: 1.5px solid var(--hair); }
+.wf .dot { position: absolute; right: 8px; bottom: 8px; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--cta); }
+.wf .sw { width: 18px; height: 10px; border-radius: 999px; background: var(--cta); position: relative; flex: none; }
+.wf .sw::after { content: ""; position: absolute; right: 2px; top: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--card); }
+.wf .sw.off { background: var(--hair); }
+.wf .sw.off::after { right: auto; left: 2px; }
+.wf .pop { position: absolute; left: 10px; top: 46px; border: 1.5px solid var(--ink); background: var(--card); border-radius: 999px; padding: 2px 7px; color: var(--ink); }
+.wf .scrim { position: absolute; inset: 0; background: var(--ink); opacity: .06; }
+.legend2 { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; font-size: .85rem; color: var(--muted); }
+.legend2 i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; border: 1.5px dashed var(--cta); margin-right: 7px; }
+
+/* Throw & Catch diagram */
+.tc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(70px, .45fr) minmax(0, 1fr) minmax(70px, .45fr) minmax(0, 1fr); align-items: center; gap: 0; }
+.tcn { background: var(--theater-card); border: 1px solid var(--theater-hair); border-radius: 20px; padding: 1.3rem 1.2rem; display: flex; flex-direction: column; gap: .35rem; min-width: 0; text-align: center; align-items: center; }
+.tcn .k { font-size: .82rem; color: var(--theater-muted); }
+.tcn .v { font: 700 1.2rem/1.2 var(--display); }
+.tcn .d { font-size: .9rem; color: var(--theater-muted); }
+.tcn.gate { border-color: #8A5A00; box-shadow: 0 0 0 1px #8A5A00, 0 0 30px rgba(247, 164, 64, .18); }
+.tcl { height: 2px; background: linear-gradient(90deg, var(--g1), var(--g3), var(--g4)); position: relative; margin-inline: 6px; }
+.tcl span { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); font-size: .78rem; color: var(--theater-muted); white-space: nowrap; }
+.tcl::after { content: ""; position: absolute; top: -4px; left: 0; width: 10px; height: 10px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 0 12px var(--g4); animation: travel 2.6s ease-in-out infinite alternate; }
+@keyframes travel { to { left: calc(100% - 10px); } }
+@media (prefers-reduced-motion: reduce) { .tcl::after { animation: none; left: 50%; } }
+
+/* Admin console mock */
+.admin { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 320px; }
+.admin nav { background: #F6F6F8; border-right: 1px solid #E4E4EA; padding: 14px 10px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #55555E; }
+.admin nav span { padding: 6px 10px; border-radius: 8px; }
+.admin nav span.on { background: #FFFFFF; color: #1F1F24; font-weight: 600; box-shadow: 0 0 0 1px #E4E4EA; }
+.admin .main { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.admin h5 { margin: 0; font: 600 16px var(--display); }
+.rule { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid #EEEEF2; font-size: 12.5px; }
+.rule .scope { color: #6B6B74; font-size: 11.5px; }
+.warnbox { background: #FBF0D9; color: #6A4500; border-radius: 10px; padding: 10px 12px; font-size: 12.5px; display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+/* Rollout */
+.rollout { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.phase { background: var(--card); border: 1px solid var(--hair); border-radius: 22px; padding: 1.5rem 1.4rem 1.6rem; display: flex; flex-direction: column; gap: .65rem; min-width: 0; }
+.phase .when { font: 600 .88rem var(--text); color: var(--muted); }
+.phase .t { font: 700 1.25rem/1.2 var(--display); letter-spacing: -.02em; }
+.phase p { font-size: .96rem; line-height: 1.5; color: var(--muted); }
+.phase .meter { display: flex; gap: 4px; margin-top: auto; padding-top: .6rem; }
+.phase .meter i { flex: 1; height: 5px; border-radius: 3px; background: var(--hair); }
+.phase .meter i.on { background: linear-gradient(90deg, var(--g1), var(--g3), var(--g4), var(--g5)); }
+.phase .ex { font-size: .86rem; border-top: 1px solid var(--hair); padding-top: .7rem; }
+
+.cta-row { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; justify-content: center; align-items: center; }
+.close-q { font: 700 clamp(2rem, 5vw, 3.4rem)/1.08 var(--display); letter-spacing: -.035em; text-align: center; }
+
+footer { background: var(--bg); color: var(--muted); font-size: .76rem; line-height: 1.55; }
+footer .in { max-width: 1200px; margin-inline: auto; padding-block: 2rem 3rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: .7rem; }
+footer ol { margin: 0; padding-left: 1.1rem; }
+footer .fine { border-top: 1px solid var(--hair); padding-top: 1rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1rem; }
+
+@media (max-width: 1000px) {
+  .grid4, .wfs, .rollout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wbody { grid-template-columns: minmax(0, 1fr) 280px; }
+}
+@media (max-width: 820px) {
+  .localnav nav a:not(.pill) { display: none; }
+  .parts, .grid3, .wfs.c3 { grid-template-columns: 1fr; }
+  .wbody { grid-template-columns: 1fr; }
+  .wbody .canvas { min-height: 230px; }
+  .panel { border-left: 0; border-top: 1px solid #E4E4EA; }
+  .sprawl { grid-template-columns: 1fr; }
+  .sprawl .arrow { transform: rotate(90deg); }
+  .tc { grid-template-columns: 1fr; gap: 0; }
+  .tcl { width: 2px; height: 56px; margin: 0 auto; background: linear-gradient(var(--g1), var(--g4)); }
+  .tcl span { bottom: auto; left: 14px; top: 50%; transform: translateY(-50%); }
+  .tcl::after { display: none; }
+  .admin { grid-template-columns: 1fr; }
+  .admin nav { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid #E4E4EA; }
+  .meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .grid4, .wfs, .rollout { grid-template-columns: 1fr; }
+  .canvas { padding: 20px 18px 66px; }
+  .faq details p { padding-right: 0; }
+}
+</style>
+
+<div class="localnav">
+  <div class="in">
+    <span class="title"><span class="orb"></span>Copilot, Reimagined</span>
+    <nav aria-label="Sections">
+      <a href="#case">Case study</a>
+      <a href="#playout">How it plays out</a>
+      <a href="#wireframes">Wireframes</a>
+      <a href="#rollout">Rollout</a>
+      <a class="pill" href="https://claude.ai/artifact/Eoj97Hxk7QZAahfFyTsYZT">Try the prototype</a>
+    </nav>
+  </div>
+</div>
+
+<main>
+
+  <!-- HERO -->
+  <section class="band theater hero">
+    <div class="wrap">
+      <div class="head">
+        <span class="eyebrow muted">An unofficial design concept</span>
+        <h1>One Copilot.<br><span class="grad">One set of rules.</span></h1>
+        <p class="sub">Learn it once. It shows what it knows, asks before it acts, and lets you undo anything.</p>
+        <div class="links"><a href="#case">Read the case study ›</a><a href="#playout">See how it plays out ›</a></div>
+      </div>
+      <div class="hero-stage">
+        <div class="win" role="img" aria-label="Mockup: a document with Copilot's side panel showing a plan. Each step carries a tier label; the Act steps wait for approval.">
+          <div class="tbar"><span class="dots"><i></i><i></i><i></i></span><span class="app">Word</span><span class="file">Q3 launch plan</span><span class="tabs"><span class="on">Word</span><span>Excel</span><span>Outlook</span><span>Teams</span></span></div>
+          <div class="wbody">
+            <div class="canvas">
+              <h4>Q3 launch plan</h4>
+              <p>The launch moves to all workspaces on December 8. The connector reaches 500 weekly active teams by the end of the quarter.</p>
+              <p class="sel">We need to make sure that the support team is fully briefed and ready ahead of the launch date.</p>
+              <span class="ln m"></span><span class="ln"></span><span class="ln s"></span>
+              <div class="oncv" style="left:30px;top:166px"><span class="orb" style="width:14px;height:14px"></span><span>Tighten</span><span class="tier t-draft">Draft</span><span>Ask in chat</span></div>
+              <div class="dab"><span class="orb"></span></div>
+            </div>
+            <div class="panel">
+              <div class="ph"><span class="orb"></span><div>Copilot<small>In Word · can see Files, Mail, Calendar, Chats</small></div></div>
+              <div class="ptabs"><span class="on">Chat</span><span>What it can see</span><span>Activity</span></div>
+              <div class="ubub">Move Thursday's review to Friday and tell the team</div>
+              <div class="plan">
+                <div class="row"><span>Find the review and free times</span><span class="tier t-read">Read</span></div>
+                <div class="row"><span>Draft a note to #launch-team</span><span class="tier t-draft">Draft</span></div>
+                <div class="row"><span>Move "Launch review" to Fri 2:00 PM</span><span class="tier t-act">Act</span></div>
+                <div class="btns"><span class="btn p">Approve</span><span class="btn g">Skip</span></div>
+                <div class="row"><span>Post the note in #launch-team</span><span class="tier t-act">Act</span></div>
+                <div class="btns"><span class="btn p">Approve</span><span class="btn g">Skip</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONTENTS -->
+  <section class="band">
+    <div class="wrap" style="padding-block:clamp(5rem,9vw,6.5rem) clamp(3rem,6vw,4.5rem)">
+      <div class="parts">
+        <a class="partcard" href="#case"><span class="num">Part 1</span><span class="t">The case study</span><p>How I got from "reimagine Microsoft AI" to one direction: merge the Copilots and make trust the product. The question, the evidence, the choices and what I'd test next.</p><span class="go">Read it ›</span></a>
+        <a class="partcard" href="#playout"><span class="num">Part 2</span><span class="t">How it would play out</span><p>The four parts of one Copilot, the action tiers, wireframes, the IT view, a working prototype and a realistic rollout.</p><span class="go">See it ›</span></a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== PART 1 ===================== -->
+  <section class="band" id="case">
+    <div class="wrap" style="padding-top:clamp(1rem,3vw,2rem)">
+      <article class="essay">
+        <div class="partmark"><span class="tag">Part 1 · The case study</span></div>
+        <h2>The AI people trust with real work.</h2>
+
+        <div class="meta">
+          <div><b>Role</b><span>Concept, research, writing, prototype</span></div>
+          <div><b>Timeline</b><span>November 2026</span></div>
+          <div><b>Built with</b><span>Claude, HTML, CSS, JavaScript</span></div>
+          <div><b>Output</b><span>Brief, clickable prototype, this page</span></div>
+        </div>
+
+        <p class="first">Count the Copilots.</p>
+        <p>There's one in Windows. One in Edge. One in Word, Excel, PowerPoint, Outlook and Teams. One in GitHub, one in Dynamics, one in security tools, and a consumer app on top. They share a name and a logo. They don't share settings, memory or rules about what they're allowed to do.</p>
+        <p>So most people use Copilot the safe way. They ask it to summarize a meeting or rewrite a paragraph, and they don't let it touch anything that matters. That's not a model problem. It's a trust problem, and trust starts with understanding.</p>
+        <p class="quote">You can't trust what<br><span class="grad">you can't understand.</span></p>
+
+        <h3>The question I started with.</h3>
+        <p>This is a follow-up to my Siri concept. Apple's reset came from asking what only Apple has: your personal life on your phone. It licensed a model it didn't build and put its effort into context, privacy and control.<sup>1</sup></p>
+        <p>So I asked the same thing of Microsoft. What does it have that no chatbot can copy? The answer is your work: your mail, files, meetings, chats and org chart, inside apps a billion people already use, governed by security tools IT departments already trust.</p>
+        <p>Microsoft has the models. What it doesn't have yet is a Copilot people feel safe letting act on that work.</p>
+
+        <h3>What the evidence says.</h3>
+        <ul>
+          <li><strong>The split is real, and Microsoft knows it.</strong> In March 2026 it merged consumer and commercial Copilot under one leader.<sup>2</sup></li>
+          <li><strong>Usage is modest.</strong> Copilot still trails consumer chatbots in day-to-day use.<sup>3</sup></li>
+          <li><strong>Microsoft's own designers are already heading this way.</strong> Its Copilot Design System describes "one Copilot, wherever you work," built from four parts and a hand-off pattern meant "to build trust and lower cognitive friction."<sup>4</sup></li>
+        </ul>
+        <p class="note">What I haven't proven yet: why IT admins hold back company-wide rollouts. My guess is oversharing and audit. The next step is interviews with five admins to check.</p>
+
+        <h3>Six directions, one pick.</h3>
+        <p>I sketched six ways Microsoft AI could be reimagined before choosing one.</p>
+        <div class="tbl-wrap">
+          <table class="dir">
+            <tr><th>Direction</th><th>The idea</th><th>Why or why not</th></tr>
+            <tr class="pick"><td>One Copilot</td><td>Merge every Copilot into one assistant with one memory and one set of rules.</td><td>Fixes confusion first. Everything else is easier once it exists.</td></tr>
+            <tr><td>Work memory</td><td>An assistant that knows your work context.</td><td>The moat, but it already falls out of One Copilot.</td></tr>
+            <tr><td>Model-agnostic</td><td>Route each task to the best model.</td><td>Smart, but invisible to users. A strategy, not a product.</td></tr>
+            <tr><td>Do the work</td><td>Copilot acts inside the apps.</td><td>Needs trust before people allow it.</td></tr>
+            <tr class="pick"><td>Lead with trust</td><td>Permissioned, reversible, logged actions.</td><td>Paired with One Copilot. It's what unlocks acting.</td></tr>
+            <tr><td>Consumer push</td><td>Compete with chatbots head-on.</td><td>A losing fight. Microsoft wins at work.</td></tr>
+          </table>
+        </div>
+        <p>The two picks reinforce each other. One Copilot gives people a single thing to learn. Trust gives them a reason to let it act.</p>
+
+        <h3>The idea: four tiers for every action.</h3>
+        <p>Every step Copilot takes falls into one of four tiers. People learn them once, and they work the same in every app.</p>
+        <ul>
+          <li><strong>Read.</strong> Search and summarize. Runs on its own and cites its sources.</li>
+          <li><strong>Draft.</strong> Write a reply or a slide. It prepares the work, and nothing is sent or saved.</li>
+          <li><strong>Act.</strong> Edit a shared file or book a meeting. It asks first, then logs it with an undo.</li>
+          <li><strong>High-stakes.</strong> Email outside the company, delete, pay. It always needs a clear confirmation, and IT can block it.</li>
+        </ul>
+        <p>Around the tiers sit three screens: <strong>What Copilot can see</strong>, with an on/off switch per source; <strong>Activity</strong>, every action in one list with undo; and <strong>one policy set</strong> for IT that applies everywhere.</p>
+
+        <h3>Building on what Microsoft already designed.</h3>
+        <p>I didn't want to invent a new interface. Microsoft's design team already describes four parts: an always-available action button, Chat as Copilot's memory, a small on-canvas UI that appears when you select something, and suggested actions. My addition is a trust layer on each one, and one change to their "Throw & Catch" hand-off: when work passes to an Act step, the hand-off pauses for your OK.</p>
+
+        <h3>The hard questions.</h3>
+        <div class="faq">
+          <details open><summary>Copilot sees what I can see. Isn't that the problem?</summary><p>Yes, and it's the biggest risk. Many companies share files far too widely, so Copilot surfaces things people didn't know they could open. The concept includes an oversharing report that flags those files before rollout, and Copilot skips them until owners review access. Without it, the trust screens are cosmetic.</p></details>
+          <details><summary>Won't constant confirmations get annoying?</summary><p>They would, which is why most work is Read or Draft and never asks. Only Act and High-stakes steps stop for you. If people start approving without reading, the confirmations have stopped working, so that's one of the things I'd measure.</p></details>
+          <details><summary>Does "one Copilot" mean one memory for work and home?</summary><p>No. One assistant, strictly separate memories. Mixing personal and work data would lose trust faster than anything else in this concept.</p></details>
+          <details><summary>Why would Microsoft cut features to merge products?</summary><p>Some app-specific features would slip, and the teams that own them will push back. The trade is worth it: a feature people don't trust enough to use isn't worth much.</p></details>
+        </div>
+
+        <h3>How I'd know it works.</h3>
+        <ul>
+          <li><strong>Primary:</strong> share of weekly users who approve at least one Act-tier action. Chat alone doesn't show trust.</li>
+          <li>Share of users active in two or more apps each week.</li>
+          <li>Undo rate on actions. High means Copilot is acting wrongly.</li>
+          <li>Days from pilot to IT approval for a company-wide rollout.</li>
+        </ul>
+
+        <h3>What's next.</h3>
+        <ol>
+          <li>Interview five IT admins about what blocks rollout today.</li>
+          <li>Put the prototype in front of five people and check whether they can explain what Copilot can see after two minutes.</li>
+          <li>Test how many confirmations a day people tolerate before they stop reading.</li>
+        </ol>
+        <p class="note">The full product brief, with gates and open questions, lives alongside this page. The <a href="https://claude.ai/artifact/Eoj97Hxk7QZAahfFyTsYZT">clickable prototype</a> lets you try every tier.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ===================== PART 2 ===================== -->
+  <section class="band theater" id="playout">
+    <div class="wrap">
+      <div class="head">
+        <div class="partmark"><span class="tag">Part 2 · How it would play out</span></div>
+        <h2 class="headline">From a dozen Copilots<br><span class="grad">to one you can trust.</span></h2>
+        <p class="sub">The ideas from Part 1, on screen.</p>
+      </div>
+      <div class="sprawl">
+        <div class="chips" aria-label="Copilot surfaces today">
+          <span><i></i>Windows</span><span><i></i>Edge</span><span><i></i>Word</span><span><i></i>Excel</span><span><i></i>PowerPoint</span><span><i></i>Outlook</span><span><i></i>Teams</span><span><i></i>GitHub</span><span><i></i>Dynamics</span><span><i></i>Security</span><span><i></i>Consumer app</span>
+          <p class="muted" style="flex-basis:100%;font-size:.92rem;margin-top:.4rem">Today: each surface with its own settings, memory and rules.</p>
+        </div>
+        <div class="arrow">→</div>
+        <div class="one"><span class="orb lg"></span>One Copilot<span class="muted" style="font-weight:400;font-size:.92rem">One memory · one permission model · one activity log</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="parts">
+    <div class="wrap">
+      <div class="head">
+        <span class="eyebrow" style="color:var(--muted)">The system</span>
+        <h2 class="headline">Four parts.<br>A trust layer on each.</h2>
+        <p class="sub">Built on the parts Microsoft's design team already describes.<sup>4</sup></p>
+      </div>
+      <div class="grid4">
+        <div class="tile"><span class="k">Action button</span><span class="t">Always there</span><p>The entry point in every app, aware of what you're working on.</p><div class="plus"><b>Trust layer</b>Shows what Copilot can see in this app, one tap away.</div></div>
+        <div class="tile"><span class="k">Chat</span><span class="t">Copilot's memory</span><p>Where reasoning and results live, the same chat across every app.</p><div class="plus"><b>Trust layer</b>Plans show each step's tier. Activity and undo live here.</div></div>
+        <div class="tile"><span class="k">On-canvas</span><span class="t">Right where you work</span><p>A small bar that appears when you select text or objects.</p><div class="plus"><b>Trust layer</b>Draft only. It previews the change before anything is saved.</div></div>
+        <div class="tile"><span class="k">Suggested actions</span><span class="t">The next step</span><p>Prompts that appear at the right moment in your work.</p><div class="plus"><b>Trust layer</b>Each carries its tier, so an Act step is never one blind tap.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band theater" id="tiers">
+    <div class="wrap">
+      <div class="head">
+        <span class="eyebrow muted">Action tiers</span>
+        <h2 class="headline">Learn four rules.<br><span class="grad">Use them everywhere.</span></h2>
+      </div>
+      <div class="grid4">
+        <div class="tile tier-card"><span class="tier t-read" style="align-self:flex-start">Read</span><span class="t">Runs on its own</span><p>Search mail, summarize a file. Every answer cites its sources.</p><span class="who muted">You can turn sources off</span></div>
+        <div class="tile tier-card"><span class="tier t-draft" style="align-self:flex-start">Draft</span><span class="t">Prepares, saves nothing</span><p>Write a reply, build a slide. You decide what happens next.</p><span class="who muted">Up to you</span></div>
+        <div class="tile tier-card"><span class="tier t-act" style="align-self:flex-start">Act</span><span class="t">Asks first</span><p>Edit a shared file, book a meeting. Logged with one-click undo.</p><span class="who muted">You, within IT limits</span></div>
+        <div class="tile tier-card"><span class="tier t-high" style="align-self:flex-start">High-stakes</span><span class="t">Clear confirmation</span><p>Email outside the company, delete, pay. A typed confirm, every time.</p><span class="who muted">IT can block it</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="wireframes">
+    <div class="wrap">
+      <div class="head">
+        <span class="eyebrow" style="color:var(--muted)">Wireframes</span>
+        <h2 class="headline">The everyday moments.</h2>
+        <p class="sub">The flows people would use every week.</p>
+      </div>
+      <div class="legend2"><span><i></i>New or changed by this concept</span></div>
+
+      <div class="flowhead"><h3>Approve a plan</h3><p>Ask once. Copilot shows a plan, does the safe parts and waits for you on the rest.</p></div>
+      <div class="wfs">
+        <div class="wfstep">
+          <div class="wf" aria-hidden="true"><div class="wc"><span class="bar"></span><span class="bar s"></span><span class="bar"></span><span class="dot"></span></div><div class="wp"><span class="bx">"Move the review…"</span><span class="bar"></span></div></div>
+          <span class="k"><b>1</b>Ask in any app</span><span class="d">Plain language, from the action button or chat.</span>
+        </div>
+        <div class="wfstep">
+          <div class="wf" aria-hidden="true"><div class="wc"><span class="bar"></span><span class="bar s"></span></div><div class="wp"><span class="bx hl">Read ✓</span><span class="bx hl">Draft ✓</span><span class="bx">Act</span><span class="bx">Act</span></div></div>
+          <span class="k"><b>2</b>See the plan</span><span class="d">Every step labeled with its tier. Read and Draft are already done.</span>
+        </div>
+        <div class="wfstep">
+          <div class="wf" aria-hidden="true"><div class="wc"><span class="bar"></span><span class="bar s"></span></div><div class="wp"><span class="bx">Act</span><span class="wb">Approve</span><span class="wb alt">Skip</span></div></div>
+          <span class="k"><b>3</b>Approve or skip</span><span class="d">Each Act step waits for you. Skipping changes nothing.</span>
+        </div>
+        <div class="wfstep">
+          <div class="wf" aria-hidden="true"><div class="wc"><span class="bar"></span><span class="bar s"></span></div><div class="wp"><span class="bx hl">Moved review<span>Undo</span></span><span class="bx">Posted note<span>Undo</span></span></div></div>
+          <span class="k"><b>4</b>Undo anytime</span><span class="d">Every action lands in Activity, in whichever app you're in.</span>
+        </div>
+      </div>
+
+      <div class="flowhead"><h3>See what it can see</h3><p>One screen, the same in every app. Turn a source off once and it's off everywhere.</p></div>
+      <div class="wfs c3">
+        <div class="wfstep">
+          <div class="wf" aria-hidden="true"><div class="wc"><span class="bar"></span><span class="bar s"></span><span class="dot"></span></div><div class="wp"><span class="bx hl">Sees: this file</span><span class="bar s"></span></div></div>
+          <span class="k"><b>1</b>Peek from the button</span><span class="d">Hover the action button to see what it's using right now.</span>
+        </div>
+        <div class="wfstep">
+          <div class="wf" aria-hidden="true"><div class="wc"><span class="bar"></span></div><div class="wp"><span class="bx">Files<span class="sw"></span></span><span class="bx">Mail<span class="sw"></span></span><span class="bx hl">Browser<span class="sw off"></span></span><span class="bx">Chats<span class="sw"></span></span></div></div>
+          <span class="k"><b>2</b>Switch sources</span><span class="d">Mail, files, chats, calendar and browser, each with a switch.</span>
+        </div>
+        <div class="wfstep">
+          <div class="wf" aria-hidden="true"><div class="wc"><span class="bar"></span><span class="bar s"></span></div><div class="wp"><span class="bx hl">3 files shared too widely</span><span class="bar"></span><span class="bar s"></span></div></div>
+          <span class="k"><b>3</b>Spot oversharing</span><span class="d">Files shared with the whole company are skipped until owners review them.</span>
+        </div>
+      </div>
+
+      <div class="flowhead"><h3>Edit on the canvas</h3><p>Select something and Copilot offers a draft right there. Nothing saves until you keep it.</p></div>
+      <div class="wfs c3">
+        <div class="wfstep">
+          <div class="wf" aria-hidden="true"><div class="wc"><span class="bar"></span><span class="bx hl" style="height:18px"></span><span class="bar s"></span><span class="pop">Tighten · Draft</span></div><div class="wp"><span class="bar"></span></div></div>
+          <span class="k"><b>1</b>Select text</span><span class="d">A small bar appears with a Draft-tier suggestion.</span>
+        </div>
+        <div class="wfstep">
+          <div class="wf" aria-hidden="true"><div class="wc"><span class="bar"></span><span class="bx" style="color:#B3261E">old text</span><span class="bx hl">new text</span><span class="bar s"></span></div><div class="wp"><span class="bar"></span></div></div>
+          <span class="k"><b>2</b>Preview the change</span><span class="d">Old and new side by side, in place.</span>
+        </div>
+        <div class="wfstep">
+          <div class="wf" aria-hidden="true"><div class="wc"><span class="bar"></span><span class="bx">new text</span><span class="wb" style="width:50%">Keep</span></div><div class="wp"><span class="bx hl">Rewrote a paragraph<span>Undo</span></span></div></div>
+          <span class="k"><b>3</b>Keep it, or don't</span><span class="d">Keeping logs it in Activity with an undo.</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band theater" id="handoff">
+    <div class="wrap">
+      <div class="head">
+        <span class="eyebrow muted">Throw &amp; Catch, with a pause</span>
+        <h2 class="headline">Smooth hand-offs.<br><span class="grad">A stop where it counts.</span></h2>
+        <p class="sub">Microsoft's pattern moves work between the button, the canvas and chat. This concept adds one gate before anything changes.</p>
+      </div>
+      <div class="tc">
+        <div class="tcn"><span class="k">Action button</span><span class="v">You ask</span><span class="d">In any app</span></div>
+        <div class="tcl"><span>throw</span></div>
+        <div class="tcn"><span class="k">Chat</span><span class="v">Copilot plans</span><span class="d">Read and Draft run</span></div>
+        <div class="tcl"><span>catch</span></div>
+        <div class="tcn gate"><span class="k">Act or High-stakes</span><span class="v">You approve</span><span class="d">Then it's logged with undo</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="it">
+    <div class="wrap">
+      <div class="head">
+        <span class="eyebrow" style="color:var(--muted)">For IT</span>
+        <h2 class="headline">One policy.<br>Every surface.</h2>
+        <p class="sub">The same rules in Windows, Office, Teams and Edge, with an audit trail.</p>
+      </div>
+      <div class="win" role="img" aria-label="Mockup of an admin console: rules for Copilot that apply to every app, and a warning about overshared files.">
+        <div class="tbar"><span class="dots"><i></i><i></i><i></i></span><span class="app">Admin center</span><span class="file">Copilot policy</span></div>
+        <div class="admin">
+          <nav><span class="on">Rules</span><span>Sources</span><span>Oversharing</span><span>Activity export</span></nav>
+          <div class="main">
+            <h5>Rules for every Copilot surface</h5>
+            <div class="rule"><div>Files sent outside the organization<div class="scope">Everyone</div></div><span class="tier t-high">High-stakes</span><span>Typed confirm</span></div>
+            <div class="rule"><div>Email outside the organization<div class="scope">Finance group</div></div><span class="tier t-high">High-stakes</span><span>Blocked</span></div>
+            <div class="rule"><div>Edit shared files, book meetings<div class="scope">Everyone</div></div><span class="tier t-act">Act</span><span>Ask first</span></div>
+            <div class="rule"><div>Keep activity for audits<div class="scope">Everyone</div></div><span class="tier t-read">Read</span><span>90 days</span></div>
+            <div class="warnbox"><span>1,284 files are shared with the whole company. Copilot skips them until owners review access.</span><span class="btn p">Review files</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band theater" id="prototype">
+    <div class="wrap">
+      <div class="head">
+        <span class="orb lg"></span>
+        <h2 class="headline">Try it yourself.</h2>
+        <p class="sub">A clickable prototype with sample data. Switch apps, approve a plan, turn off a source, then undo it all.</p>
+        <div class="cta-row"><a class="pill lg" href="https://claude.ai/artifact/Eoj97Hxk7QZAahfFyTsYZT">Open the prototype</a></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="rollout">
+    <div class="wrap">
+      <div class="head">
+        <span class="eyebrow" style="color:var(--muted)">The rollout</span>
+        <h2 class="headline">Trust is earned<br>one step at a time.</h2>
+        <p class="sub">A realistic path. Each phase proves something before the next one asks for more.</p>
+      </div>
+      <div class="rollout">
+        <div class="phase"><span class="when">Phase 1</span><span class="t">One activity log</span><p>Every Copilot surface writes to the same log, with undo. Nothing new acts yet.</p><div class="meter"><i class="on"></i><i></i><i></i><i></i></div><span class="ex">"What did Copilot do this week?"</span></div>
+        <div class="phase"><span class="when">Phase 2</span><span class="t">One view of what it sees</span><p>Shared sources and the oversharing report ship, so IT can clean up before Copilot acts.</p><div class="meter"><i class="on"></i><i class="on"></i><i></i><i></i></div><span class="ex">Turn off Browser once, off everywhere.</span></div>
+        <div class="phase"><span class="when">Phase 3</span><span class="t">Action tiers</span><p>Act and High-stakes steps arrive in Office and Teams, inside IT's ceilings.</p><div class="meter"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><span class="ex">Approve a meeting move from a plan.</span></div>
+        <div class="phase"><span class="when">Phase 4</span><span class="t">One Copilot everywhere</span><p>Windows, Edge, GitHub and the consumer app join the same rules and memory model.</p><div class="meter"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div><span class="ex">Start in Teams, finish in Excel.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band theater" id="close">
+    <div class="wrap" style="align-items:center;text-align:center">
+      <p class="close-q">Microsoft built the software for work.<br><span class="grad">This builds AI you can trust with it.</span></p>
+      <div class="links"><a href="#case">Read the case study ›</a><a href="#playout">Back to Part 2</a></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="in">
+    <ol>
+      <li>Apple's Gemini-powered Siri: <a href="https://macrumors.com/2026/04/22/google-gemini-powered-siri-2026/">MacRumors, April 22, 2026</a>.</li>
+      <li><a href="https://blogs.microsoft.com/blog/2026/03/17/announcing-copilot-leadership-update">Announcing Copilot leadership update</a>, Microsoft, March 17, 2026.</li>
+      <li><a href="https://fortune.com/2026/05/21/microsoft-copilot-ai-openai-satya-nadella-gemini-claude/">Fortune</a>, May 21, 2026.</li>
+      <li><a href="https://microsoft.design/articles/a-simplified-system/">A simplified system</a>, Microsoft Design, May 12, 2026.</li>
+    </ol>
+    <p>Screens show sample data. Names, files and numbers are examples.</p>
+    <div class="fine"><span>An unofficial design concept. Not affiliated with or endorsed by Microsoft Corporation. Microsoft, Copilot, Windows, Word, Excel, PowerPoint, Outlook, Teams, Edge and GitHub are trademarks of Microsoft Corporation.</span><span>Concept, writing &amp; prototype · 2026</span></div>
+  </div>
+</footer>
